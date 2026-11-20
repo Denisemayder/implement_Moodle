@@ -69,6 +69,7 @@ RUN docker-php-ext-install \
     intl \
     # Driver PDO para PostgreSQL (conexão com o banco de dados)
     pdo_pgsql \
+    pgsql \
     # Processamento de imagens (thumbnails, avatares de usuários)
     gd \
     # Cache de opcodes PHP (melhora performance de produção)
@@ -114,7 +115,7 @@ RUN { \
 # -----------------------------------------------------------------------------
 ENV MOODLE_VERSION=4.1
 
-RUN curl -fsSL \
+RUN curl --http1.1 -fsSL \
     "https://download.moodle.org/download.php/direct/stable401/moodle-latest-401.tgz" \
     -o /tmp/moodle.tgz \
     && tar -xzf /tmp/moodle.tgz -C /tmp \

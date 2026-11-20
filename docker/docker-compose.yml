@@ -18,10 +18,10 @@ services:
     image: postgres:15
     restart: unless-stopped
 
-    # Carrega as variáveis de ambiente a partir do .env.example
+    # Carrega as variáveis de ambiente a partir do .env
     # TODO: Em produção, use o arquivo .env (sem valores de exemplo)
     env_file:
-      - .env.example
+      - .env
 
     # Healthcheck: aguarda o PostgreSQL aceitar conexões antes de liberar o Moodle
     healthcheck:
@@ -53,11 +53,11 @@ services:
 
     # TODO: Altere a porta do host (8080) caso ela já esteja em uso na sua máquina
     ports:
-      - "8080:80"
+      - "8081:80"
 
-    # Carrega as variáveis de ambiente a partir do .env.example
+    # Carrega as variáveis de ambiente a partir do .env
     env_file:
-      - .env.example
+      - .env
 
     # Passa as variáveis de conexão ao banco de dados para o contêiner Moodle
     environment:

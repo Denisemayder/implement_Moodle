@@ -15,12 +15,13 @@
 > - Verificações de leitura: credenciais STS válidas (`assumed-role/voclabs`), região `us-east-1`, instance profile `LabInstanceProfile` (role `LabRole`), key pair `vockey`, `t3.medium` ofertada em `us-east-1a`, AMI AL2023 `ami-0f89c34c58de6af79`, PostgreSQL 15 padrão `15.17`, `db.t3.micro` disponível nas AZs usadas, `ssm:DescribeParameters` permitido, sem conflito de nomes e 1 VPC existente.
 > - `terraform init`, `validate` e `plan -input=false`: sucesso, **21 recursos a criar**, 0 a alterar, 0 a destruir, nenhum recurso `aws_iam_*` e nenhum `aws_key_pair`. Os outputs `vpc_id`, `rds_endpoint` e `ec2_public_dns` estão presentes.
 > - Na primeira execução `existing_key_name` não foi informado e o `key_name` da EC2 apareceu como `(known after apply)` (a instância seria criada sem key pair). O plan foi repetido com `TF_VAR_existing_key_name="vockey"`: **21 a criar, 0 a alterar, 0 a destruir, código de saída 0 e `key_name = "vockey"`**.
+> - Depois dessa validação foi adicionada a subnet pública B, exigida pelo enunciado da prova (`aws_subnet` e `aws_route_table_association`). O próximo plan deve mostrar **23 recursos a criar**.
 
 ---
 
 ## Visão Geral
 
-A solução publica o Moodle 4.1 (LMS de código aberto) na AWS. O ambiente será provisionado integralmente com Terraform, na região `us-east-1` do AWS Academy Learner Lab. A infraestrutura fica em uma VPC dedicada, dividida em camadas. Uma subnet pública hospeda a instância EC2 que executa a aplicação. Duas subnets privadas, em zonas de disponibilidade distintas, compõem o DB Subnet Group do banco gerenciado Amazon RDS for PostgreSQL 15.
+A solução publica o Moodle 4.1 (LMS de código aberto) na AWS. O ambiente será provisionado integralmente com Terraform, na região `us-east-1` do AWS Academy Learner Lab. A infraestrutura fica em uma VPC dedicada, dividida em camadas. Duas subnets públicas, em zonas de disponibilidade distintas, recebem tráfego da internet; a subnet pública A hospeda a instância EC2 que executa a aplicação. Duas subnets privadas, em zonas de disponibilidade distintas, compõem o DB Subnet Group do banco gerenciado Amazon RDS for PostgreSQL 15.
 
 Na EC2 (`t3.medium`, Amazon Linux 2023), o script `user_data.sh` executa no primeiro boot e faz o seguinte:
 
@@ -52,9 +53,9 @@ Elementos representados no diagrama (cobertura exigida pela rubrica):
 | Elemento | Representação |
 |---|---|
 | Região e VPC | `us-east-1` · VPC `10.0.0.0/16` |
-| Subnet pública | `10.0.1.0/24` · `us-east-1a` · contém a EC2 |
+| Subnets públicas | `10.0.1.0/24` · `us-east-1a` (contém a EC2) e `10.0.4.0/24` · `us-east-1b` (sem instância; exigida pelo enunciado e base para um balanceador em 2 AZs) |
 | Subnets privadas | `10.0.2.0/24` · `us-east-1a` (RDS) e `10.0.3.0/24` · `us-east-1b` (sem instância; exigida pelo DB Subnet Group) |
-| Internet Gateway e Route Table pública | Rota `0.0.0.0/0 → IGW` associada somente à subnet pública |
+| Internet Gateway e Route Table pública | Rota `0.0.0.0/0 → IGW` associada somente às duas subnets públicas |
 | EC2 | `t3.medium` · Amazon Linux 2023 · Docker + Moodle 4.1 · porta 80 |
 | RDS | PostgreSQL 15 · `db.t3.micro` · Single-AZ · `publicly_accessible = false` |
 | Security Group EC2 | Entrada TCP 80 (`0.0.0.0/0`) e TCP 22 (`ssh_allowed_cidr`) |
@@ -76,11 +77,11 @@ Esses componentes não criam tráfego de rede entre as camadas representadas. Po
 
 | Componente | Escolha | Justificativa | Status |
 |---|---|---|---|
-| Tipo de instância EC2 | `t3.medium` | Requisito oficial do desafio. Os 4 GiB de memória e 2 vCPUs dão margem para Apache, PHP 8.1 com OPcache (256 MB configurados no Dockerfile), `memory_limit` de 256M e a construção da imagem Docker durante o boot. Isso favorece a estabilidade do ambiente | Implementado em código, aguardando validação e deploy |
+| Tipo de instância EC2 | `t3.medium` | Requisito do `CHALLENGE.md` e da rubrica de avaliação. O enunciado da prova cita `t3.micro`; foi mantida a `t3.medium` da rubrica, e a divergência está registrada aqui e no `entrega.md`. Os 4 GiB de memória e 2 vCPUs dão margem para Apache, PHP 8.1 com OPcache (256 MB configurados no Dockerfile), `memory_limit` de 256M e a construção da imagem Docker durante o boot. Isso favorece a estabilidade do ambiente | Implementado em código, aguardando validação e deploy |
 | Engine do banco de dados | RDS PostgreSQL 15 | Mesma versão principal do contêiner `postgres:15` usado localmente, o que garante paridade entre os ambientes. Backups automatizados, aplicação de patches e monitoramento básico ficam a cargo do serviço gerenciado | Implementado em código, aguardando validação e deploy |
 | Classe da instância RDS | `db.t3.micro` | Requisito oficial. Classe de menor porte da família t3, adequada à carga didática e econômica para o crédito do Learner Lab | Implementado em código, aguardando validação e deploy |
 | AMI da EC2 | Amazon Linux 2023 via `data "aws_ami"` | AMI mantida pela AWS, com Docker disponível no repositório `dnf`. O data source busca a imagem mais recente e evita fixar um ID de AMI, que muda com o tempo e por região | Implementado em código, aguardando validação e deploy |
-| Topologia de rede | 1 subnet pública + 2 privadas | Separação em camadas: a aplicação recebe tráfego da internet e o banco permanece isolado. O `aws_db_subnet_group` exige subnets em pelo menos 2 AZs | Implementado em código, aguardando validação e deploy |
+| Topologia de rede | 2 subnets públicas + 2 privadas, cada par em 2 AZs | Separação em camadas: a aplicação recebe tráfego da internet e o banco permanece isolado. O `aws_db_subnet_group` exige subnets privadas em pelo menos 2 AZs, e o enunciado exige pelo menos 2 subnets públicas em AZs diferentes | Implementado em código, aguardando validação e deploy |
 | AZ da instância RDS | `us-east-1a`, a mesma da EC2 | Reduz a latência entre aplicação e banco e evita tráfego entre AZs | Implementado em código, aguardando validação e deploy |
 | Disponibilidade do RDS | Single-AZ (`multi_az = false`) | Escopo didático. Multi-AZ adicionaria o custo de uma instância standby. **Em Single-AZ não há standby nem failover automático entre AZs** | Implementado em código, aguardando validação e deploy |
 | Acesso IAM na EC2 | LabRole via `data "aws_iam_instance_profile"` | O Learner Lab não permite criar roles, policies ou instance profiles. O data source apenas lê o perfil existente. As permissões dessa role são definidas pelo ambiente e não por este projeto (ver seção Segurança) | Implementado em código, aguardando validação e deploy |
@@ -113,7 +114,8 @@ Papel: rede isolada que contém todos os recursos da solução. O DNS habilitado
 
 | Nome | Tipo | CIDR | AZ | Recurso hospedado | Status |
 |---|---|---|---|---|---|
-| Pública | Pública (`map_public_ip_on_launch = true`) | `10.0.1.0/24` | `us-east-1a` | Instância EC2 | Implementado em código, aguardando validação e deploy |
+| Pública A | Pública (`map_public_ip_on_launch = true`) | `10.0.1.0/24` | `us-east-1a` | Instância EC2 | Implementado em código, aguardando validação e deploy |
+| Pública B | Pública (`map_public_ip_on_launch = true`) | `10.0.4.0/24` | `us-east-1b` | Nenhum (exigida pelo enunciado; base para um ALB em 2 AZs) | Implementado em código, aguardando validação e deploy |
 | Privada A | Privada | `10.0.2.0/24` | `us-east-1a` | Instância RDS | Implementado em código, aguardando validação e deploy |
 | Privada B | Privada | `10.0.3.0/24` | `us-east-1b` | Nenhum (compõe o DB Subnet Group) | Implementado em código, aguardando validação e deploy |
 
@@ -125,7 +127,7 @@ Cada subnet `/24` tem 256 endereços, dos quais 251 são utilizáveis, pois a AW
 |---|---|---|
 | `aws_internet_gateway` | Associado à VPC | Implementado em código, aguardando validação e deploy |
 | `aws_route_table` (pública) | Rota `0.0.0.0/0 → Internet Gateway`, além da rota `local` da VPC | Implementado em código, aguardando validação e deploy |
-| `aws_route_table_association` | Associa a route table pública somente à subnet pública | Implementado em código, aguardando validação e deploy |
+| `aws_route_table_association` (públicas) | Associa a route table pública às subnets públicas A e B | Implementado em código, aguardando validação e deploy |
 | `aws_route_table` (privada) | Criada explicitamente, **sem nenhuma rota adicional**: contém apenas a rota `local` implícita da VPC (`10.0.0.0/16`). Sem rota para Internet Gateway ou NAT Gateway | Implementado em código, aguardando validação e deploy |
 | `aws_route_table_association` (privadas) | Associa a route table privada às subnets privadas A (`10.0.2.0/24`) e B (`10.0.3.0/24`) | Implementado em código, aguardando validação e deploy |
 
@@ -162,7 +164,8 @@ A variável `ssh_allowed_cidr` não tem valor padrão, traz aviso de segurança 
 | Metadados | IMDSv2 obrigatório (`http_tokens = "required"`) e `http_put_response_hop_limit = 1` | Implementado em código, aguardando validação e deploy |
 | Senha do administrador | `aws_ssm_parameter` `/<projeto>/moodle/admin_password`, `SecureString`, valor via `value_wo` | Implementado em código, aguardando validação e deploy — condicionado às permissões do Learner Lab |
 | `user_data.sh` | Renderizado com `templatefile()`; 14.090 bytes medidos pelo Terraform com valores de exemplo (limite de 16.384 bytes). A `precondition` mede o tamanho em bytes pelo comprimento do Base64, porque `length()` conta caracteres; `user_data_replace_on_change = true` | Implementado em código, aguardando validação e deploy |
-| Dependências | A EC2 recebe o endpoint do RDS e os nomes dos parâmetros SSM como atributos: o Terraform só a cria depois do RDS disponível e dos dois parâmetros | Implementado em código, aguardando validação e deploy |
+| Outputs | `public_ip` e `public_dns` (nomes exigidos pelo enunciado), `ec2_public_ip`, `ec2_public_dns`, `ec2_instance_id` e `moodle_url`. Na raiz ficam os outputs obrigatórios `vpc_id`, `rds_endpoint` e `ec2_public_dns`, além de `public_subnet_ids` e `private_subnet_ids` | Implementado em código, aguardando validação e deploy |
+| Dependências | A EC2 recebe o endpoint do RDS, o usuário do banco (output sensível `db_username` do módulo `database`) e os nomes dos parâmetros SSM como atributos: o Terraform só a cria depois do RDS disponível e dos dois parâmetros | Implementado em código, aguardando validação e deploy |
 
 O `user_data.sh` executa no primeiro boot (log em `/var/log/moodle-bootstrap.log`, sem `set -x` e sem imprimir senhas):
 1. Instala o Docker pelo `dnf`, habilita o serviço e confirma versão >= 24.
@@ -193,6 +196,7 @@ O `user_data.sh` executa no primeiro boot (log em `/var/log/moodle-bootstrap.log
 | Parameter group | Padrão `default.postgres15`, com `rds.force_ssl` habilitado (conexões exigem SSL/TLS) | Implementado em código, aguardando validação e deploy |
 | Monitoramento | `monitoring_interval = 0` e Performance Insights desligado (o monitoramento avançado exigiria uma IAM role) | Implementado em código, aguardando validação e deploy |
 | Senha no SSM | `aws_ssm_parameter` `/<projeto>/db/password`, tipo `SecureString`, valor via `value_wo` | Implementado em código, aguardando validação e deploy — condicionado às permissões do Learner Lab |
+| Outputs de conexão | `rds_address` (host), `rds_endpoint`, `rds_port`, `db_name`, `db_username` (sensível) e `db_password_ssm_parameter_name`. Divergência intencional em relação ao enunciado: a senha **não** é exposta como output. Ela é efêmera e write-only, portanto não existe no state; o módulo `compute` recebe apenas o nome do parâmetro SSM e a EC2 lê o valor no boot | Implementado em código, aguardando validação e deploy |
 
 **Observação sobre disponibilidade:** o DB Subnet Group com duas AZs é exigência da API do RDS. Em uma instância Single-AZ, isso **não** cria réplica standby nem failover automático. Se a AZ `us-east-1a` falhar, a recuperação exige ação manual, por exemplo restaurar a partir de snapshot ou de backup point-in-time em uma subnet da outra AZ. As duas AZs apenas tornam possíveis essa restauração ou uma futura conversão para Multi-AZ.
 
@@ -247,7 +251,7 @@ O `user_data.sh` executa no primeiro boot (log em `/var/log/moodle-bootstrap.log
 - O instance profile foi confirmado na conta: `LabInstanceProfile`, associado à role `LabRole` (o profile `LabRole`, citado na documentação de referência, não existe). A LabRole inclui a política `AmazonSSMManagedInstanceCore`, entre outras do laboratório. A leitura do SSM (`DescribeParameters`) foi confirmada; a gravação (`PutParameter`) e a leitura dos valores pela EC2 só se comprovam no deploy.
 
 **CI/CD**
-- `terraform-plan.yml` (execução manual por `workflow_dispatch`) usa as credenciais temporárias do Learner Lab armazenadas como GitHub Secrets, incluindo `AWS_SESSION_TOKEN`. As variáveis sensíveis (`ssh_allowed_cidr`, `db_username`, `db_password`, `moodle_admin_password`) chegam como `TF_VAR_*` a partir de secrets, mascarados nos logs; `existing_key_name = vockey` não é segredo. Usa Terraform `^1.11.0` (exigido por `ephemeral` e write-only), `-input=false` e permissão `contents: read`. *(Implementado em código, aguardando execução no GitHub)*
+- `terraform-plan.yml` roda **automaticamente em cada Pull Request** (`pull_request`) e também **manualmente** (`workflow_dispatch`). Usa as credenciais temporárias do Learner Lab armazenadas como GitHub Secrets, incluindo `AWS_SESSION_TOKEN`. As variáveis sensíveis (`ssh_allowed_cidr`, `db_username`, `db_password`, `moodle_admin_password`) chegam como `TF_VAR_*` a partir de secrets, mascarados nos logs; `existing_key_name = vockey` não é segredo. Usa Terraform `^1.11.0` (exigido por `ephemeral` e write-only), `-input=false`, permissões mínimas (`contents: read` e `pull-requests: write`) e checkout com `persist-credentials: false`. Usa o evento `pull_request`, nunca `pull_request_target`, e só executa para PRs cuja branch de origem está no próprio repositório, de modo que código de forks não roda com os secrets. Na PR publica apenas um resumo: status, commit, totais a adicionar, alterar e destruir, endereços dos recursos e link da execução. A saída completa e os erros ficam somente no log, onde os secrets são mascarados. Se o plan falhar, o job termina com código diferente de zero. *(Implementado em código, aguardando execução no GitHub)*
 - O plano não é salvo em arquivo (`-out`) nem publicado como artefato. *(Implementado em código, aguardando execução no GitHub)*
 - `docker-lint.yml`: o runner cria `docker/.env` a partir do `docker/.env.example` (sem credenciais reais), pois o `.env` real não é versionado e o `docker compose config` falhava sem ele (comprovado localmente: código de saída 1). O hadolint (2.16.1, mesma imagem `latest` usada pelo CI) passa sem apontamentos: as duas ocorrências de DL3059 foram corrigidas unindo instruções `RUN` e a SC2336 (`cp -r`, comportamento dependente da implementação) foi corrigida para `cp -R`, definido pelo POSIX; a DL3008 (versões fixas no `apt-get`) é uma exceção justificada apenas na instrução de pacotes, porque o repositório Debian remove versões antigas e quebraria o build. *(Implementado e validado localmente; aguardando execução no GitHub)*
 - Build de validação do Dockerfile alterado (E7, 06/12/2026): imagem construída com tag separada `moodle-dockerfile-check:e7`, sem contexto de build (nenhum arquivo da pasta `docker/` enviado ao Docker), código de saída 0 em 243 s. Comparada à imagem em uso, não houve diferença em extensões PHP, GD com JPEG, módulo `rewrite`, symlink do `moodledata`, permissões, arquivos `.ini` e versão do Moodle (4.1.22+). O número de camadas caiu de 41 para 39, pela união das instruções `RUN`. *(Implementado e validado localmente)*

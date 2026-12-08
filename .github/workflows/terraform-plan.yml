@@ -1,4 +1,5 @@
-# Terraform Plan — execução manual (workflow_dispatch) no AWS Learner Lab.
+# Terraform Plan — automático em Pull Requests (com resumo comentado na PR)
+# e manual (workflow_dispatch), no AWS Learner Lab.
 #
 # Gera o plano de execução da infraestrutura SEM criar recursos: o plan apenas
 # lê a conta (data sources) e compara com o código. Não há apply neste workflow.
@@ -17,23 +18,39 @@
 # ATENÇÃO: as credenciais do Learner Lab expiram em ~4 horas. Atualize os três
 # secrets AWS_* antes de cada execução (AWS Academy → AWS Details → AWS CLI).
 #
+# SEGURANÇA:
+# - Usa o evento pull_request (e NÃO pull_request_target): código de PRs vindos
+#   de forks nunca é executado com acesso aos secrets. Além disso, o job só roda
+#   para PRs cujo branch de origem está neste mesmo repositório.
+# - O comentário na PR contém apenas um resumo (status, commit, totais, endereços
+#   dos recursos e link da execução). A saída completa e o stderr do plan NÃO são
+#   publicados: ficam somente no log da execução, onde os secrets são mascarados.
+#
 # REFERÊNCIA: https://github.com/aws-actions/configure-aws-credentials
 
 name: Terraform Plan
 
-# Somente execução manual. O botão "Run workflow" só aparece quando este
-# arquivo está na branch padrão do repositório.
 on:
+  # Automático a cada Pull Request aberto ou atualizado.
+  pull_request:
+    types: [opened, synchronize, reopened]
+  # Manual. O botão "Run workflow" só aparece quando este arquivo está na
+  # branch padrão do repositório.
   workflow_dispatch:
 
-# Menor privilégio para o GITHUB_TOKEN: o job só precisa ler o código.
+# Menor privilégio: ler o código e comentar na PR.
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   terraform-plan:
     name: Terraform Plan
     runs-on: ubuntu-latest
+    # Execução manual, ou PR cujo branch de origem pertence a este repositório.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event.pull_request.head.repo.full_name == github.repository
 
     defaults:
       run:
@@ -43,8 +60,7 @@ jobs:
       # Execução não interativa: falha em vez de pedir valores ausentes.
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
-      # Variáveis do Terraform (TF_VAR_<nome>) vindas dos secrets. O GitHub
-      # mascara os valores de secrets nos logs (aparecem como ***).
+      # Variáveis do Terraform (TF_VAR_<nome>) vindas dos secrets.
       TF_VAR_ssh_allowed_cidr: ${{ secrets.TF_VAR_SSH_ALLOWED_CIDR }}
       TF_VAR_db_username: ${{ secrets.TF_VAR_DB_USERNAME }}
       TF_VAR_db_password: ${{ secrets.TF_VAR_DB_PASSWORD }}
@@ -53,9 +69,12 @@ jobs:
       TF_VAR_existing_key_name: vockey
 
     steps:
-      # Faz o checkout do código Terraform para o runner.
+      # Faz o checkout do código Terraform para o runner, sem gravar o
+      # GITHUB_TOKEN na configuração do git local (persist-credentials: false).
       - name: Checkout do repositório
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # Injeta as credenciais temporárias do Learner Lab como variáveis de
       # ambiente AWS_*. O session token é obrigatório para credenciais STS.
@@ -69,6 +88,7 @@ jobs:
 
       # Terraform >= 1.11: exigido por variáveis ephemeral e argumentos
       # write-only (password_wo/value_wo), conforme terraform/versions.tf.
+      # O wrapper (padrão) expõe o stdout do plan para montar o resumo.
       - name: Setup Terraform (>= 1.11)
         uses: hashicorp/setup-terraform@v3
         with:
@@ -83,7 +103,65 @@ jobs:
       - name: Terraform Validate
         run: terraform validate -no-color
 
-      # Gera o plano sem salvar arquivo (-out), portanto sem artefato com dados
-      # da infraestrutura. Sem -detailed-exitcode: sucesso = código 0.
+      # Gera o plano sem salvar arquivo (-out). continue-on-error permite
+      # publicar o resumo mesmo com erro; a falha é aplicada no último step.
       - name: Terraform Plan
+        id: plan
         run: terraform plan -input=false -no-color
+        continue-on-error: true
+
+      # Publica na PR somente um resumo: status, commit, totais, endereços dos
+      # recursos e link da execução. O stdout entra por variável de ambiente
+      # (não é interpolado no script) e é usado apenas para extrair os totais
+      # e os endereços; atributos e valores não são publicados.
+      - name: Comentar o resumo do plan na PR
+        if: github.event_name == 'pull_request' && !cancelled()
+        uses: actions/github-script@v7
+        env:
+          PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+        with:
+          script: |
+            const outcome = process.env.PLAN_OUTCOME;
+            const execucao = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const commit = (context.payload.pull_request?.head?.sha || context.sha).substring(0, 7);
+            const linhas = [];
+            if (outcome === 'success') {
+              const stdout = process.env.PLAN_STDOUT || '';
+              let totais = 'sem alterações (No changes)';
+              const m = stdout.match(/Plan: (\d+) to add, (\d+) to change, (\d+) to destroy/);
+              if (m) totais = `${m[1]} a adicionar, ${m[2]} a alterar, ${m[3]} a destruir`;
+              // Apenas o endereço do recurso (ex.: module.x.aws_y.nome) e a ação.
+              const acoes = { 'will be created': 'criar', 'will be updated in-place': 'alterar',
+                'will be destroyed': 'destruir', 'must be replaced': 'substituir' };
+              const recursos = [];
+              for (const l of stdout.split('\n')) {
+                const r = l.match(/^\s*# ([A-Za-z0-9_.\-\[\]"]+) (will be created|will be updated in-place|will be destroyed|must be replaced)$/);
+                if (r) recursos.push(`- \`${r[1]}\` — ${acoes[r[2]]}`);
+              }
+              linhas.push('### Terraform Plan — ✅ sucesso', '',
+                `- **Commit:** \`${commit}\``,
+                `- **Totais:** ${totais}`,
+                `- **Execução:** ${execucao}`, '');
+              if (recursos.length) {
+                linhas.push(`<details><summary>Recursos (${recursos.length})</summary>`, '', ...recursos, '', '</details>');
+              }
+            } else {
+              linhas.push(`### Terraform Plan — ❌ ${outcome === 'failure' ? 'falhou' : outcome}`, '',
+                `- **Commit:** \`${commit}\``,
+                '- O plan não foi concluído com sucesso. Por segurança, os detalhes do erro não são publicados aqui.',
+                `- Consulte os logs da execução: ${execucao}`);
+            }
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: linhas.join('\n')
+            });
+
+      # Garante código de saída diferente de zero quando o plan falha.
+      - name: Falhar se o terraform plan retornou erro
+        if: steps.plan.outcome == 'failure'
+        run: |
+          echo "::error::terraform plan retornou erro. Veja o log do step Terraform Plan."
+          exit 1

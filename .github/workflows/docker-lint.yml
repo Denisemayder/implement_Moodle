@@ -4,9 +4,11 @@ on:
   push:
     paths:
       - 'docker/**'
+      - '.github/workflows/docker-lint.yml'
   pull_request:
     paths:
       - 'docker/**'
+      - '.github/workflows/docker-lint.yml'
 
 jobs:
   docker-lint:
@@ -27,5 +29,11 @@ jobs:
       # TODO: se você tiver um ambiente de testes disponível, pode estender este step
       #       executando `docker compose -f docker/docker-compose.yml up --build -d`
       #       seguido de verificações de health e `docker compose down` ao final
+      # O docker/.env real não é versionado (está no .gitignore), mas o compose
+      # o referencia em env_file: sem ele, o "config" falha. No runner, usa-se
+      # o modelo docker/.env.example, que não contém credenciais reais.
+      - name: Preparar docker/.env a partir do modelo
+        run: cp docker/.env.example docker/.env
+
       - name: Validar docker-compose.yml
         run: docker compose -f docker/docker-compose.yml config --quiet

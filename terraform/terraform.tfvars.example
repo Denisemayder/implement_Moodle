@@ -1,0 +1,56 @@
+# =============================================================================
+# terraform.tfvars.example — Modelo de valores de entrada (SEM credenciais)
+#
+# Uso:
+#   cp terraform.tfvars.example terraform.tfvars
+#   # edite terraform.tfvars com os seus valores reais
+#
+# O arquivo terraform.tfvars é ignorado pelo Git (*.tfvars no .gitignore).
+# Nunca coloque chaves de acesso AWS aqui: elas vêm do ambiente/~/.aws.
+# =============================================================================
+
+aws_region   = "us-east-1"
+project_name = "moodle"
+
+# Rede (valores padrão da arquitetura; altere apenas se necessário)
+vpc_cidr              = "10.0.0.0/16"
+public_subnet_cidr    = "10.0.1.0/24"
+public_subnet_az      = "us-east-1a"
+private_subnet_a_cidr = "10.0.2.0/24"
+private_subnet_a_az   = "us-east-1a"
+private_subnet_b_cidr = "10.0.3.0/24"
+private_subnet_b_az   = "us-east-1b"
+
+# Segurança — SSH (porta 22): aceita SOMENTE um endereço IPv4 no formato IP/32.
+# 203.0.113.10 é um endereço RESERVADO PARA DOCUMENTAÇÃO (RFC 5737) e não
+# funciona para acesso real. ANTES DO DEPLOY, substitua-o pelo IP autorizado
+# (o seu IP público), por exemplo obtido com: curl -s https://checkip.amazonaws.com
+ssh_allowed_cidr = "203.0.113.10/32"
+
+# Banco de dados (RDS)
+db_name = "moodle"
+
+# Credenciais: NÃO escreva aqui. Prefira variáveis de ambiente, digitando a
+# senha sem eco no terminal (não fica no histórico do shell):
+#   export TF_VAR_db_username="<usuario_master>"
+#   read -rs TF_VAR_db_password && export TF_VAR_db_password
+# A senha deve ter 12 a 128 caracteres ASCII, sem espaço, / , " ou @.
+
+# Moodle — senha do administrador também via ambiente (nunca neste arquivo):
+#   read -rs TF_VAR_moodle_admin_password && export TF_VAR_moodle_admin_password
+# Requisitos: 12+ caracteres com maiúscula, minúscula, número e símbolo.
+moodle_admin_user     = "admin"
+moodle_admin_email    = "admin@example.com"
+moodle_site_fullname  = "Moodle DevOps UNIFAAT"
+moodle_site_shortname = "moodle"
+
+# Computação: instance profile do Learner Lab (confirmado na conta: o profile
+# LabInstanceProfile contém a role LabRole) e key pair (escolha UMA opção).
+instance_profile_name = "LabInstanceProfile"
+existing_key_name     = "vockey"
+# ec2_public_key      = "ssh-ed25519 AAAA... (conteúdo da sua chave PÚBLICA)"
+
+# Backup e proteção (valores do ambiente acadêmico)
+backup_retention_period = 1
+skip_final_snapshot     = true
+deletion_protection     = false

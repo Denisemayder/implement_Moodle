@@ -161,3 +161,7 @@ variable "moodle_admin_password_version" {
   type        = number
   default     = 1
 }
+
+# TODO: (melhoria futura, produção) declarar as variáveis do Launch Template e
+#       do Auto Scaling Group (min, max e desired) ao substituir aws_instance
+#       (ver Escalabilidade).

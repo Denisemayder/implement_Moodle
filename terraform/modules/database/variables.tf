@@ -105,3 +105,6 @@ variable "deletion_protection" {
   type        = bool
   default     = false
 }
+
+# TODO: (melhoria futura, produção) parametrizar multi_az e a classe da instância
+#       por variável, para habilitar o RDS Multi-AZ (ver Escalabilidade).

@@ -20,9 +20,9 @@ jobs:
   terraform-validate:
     name: Validate Terraform
     runs-on: ubuntu-latest
-    # Só executa se o arquivo terraform/versions.tf existir, pois os alunos
-    # precisam criar o diretório terraform/ como parte do desafio.
-    if: ${{ hashFiles('terraform/versions.tf') != '' }}
+    # A condição anterior (if com hashFiles no nível do job) foi removida:
+    # hashFiles() não é permitido no "if" de jobs, o que tornava o workflow
+    # inválido. O diretório terraform/ com versions.tf agora existe.
 
     steps:
       # Faz o checkout do repositório para que o runner tenha acesso ao código

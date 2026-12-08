@@ -13,6 +13,11 @@ output "public_subnet_id" {
   value       = module.networking.public_subnet_id
 }
 
+output "public_subnet_ids" {
+  description = "IDs das subnets públicas A e B."
+  value       = module.networking.public_subnet_ids
+}
+
 output "private_subnet_ids" {
   description = "IDs das subnets privadas (DB Subnet Group do RDS)."
   value       = module.networking.private_subnet_ids
@@ -64,3 +69,6 @@ output "moodle_admin_password_ssm_parameter_name" {
   description = "Nome do parâmetro SSM com a senha do administrador (o valor não é exibido)."
   value       = module.compute.moodle_admin_password_ssm_parameter_name
 }
+
+# TODO: (melhoria futura, produção) expor a URL HTTPS do Application Load
+#       Balancer com domínio próprio e certificado (ver Escalabilidade).

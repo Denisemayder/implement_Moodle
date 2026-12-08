@@ -10,6 +10,8 @@ module "networking" {
   vpc_cidr              = var.vpc_cidr
   public_subnet_cidr    = var.public_subnet_cidr
   public_subnet_az      = var.public_subnet_az
+  public_subnet_b_cidr  = var.public_subnet_b_cidr
+  public_subnet_b_az    = var.public_subnet_b_az
   private_subnet_a_cidr = var.private_subnet_a_cidr
   private_subnet_a_az   = var.private_subnet_a_az
   private_subnet_b_cidr = var.private_subnet_b_cidr
@@ -48,7 +50,7 @@ module "compute" {
   rds_address                    = module.database.rds_address
   rds_port                       = module.database.rds_port
   db_name                        = module.database.db_name
-  db_username                    = var.db_username
+  db_username                    = module.database.db_username
   db_password_ssm_parameter_name = module.database.db_password_ssm_parameter_name
 
   instance_profile_name  = var.instance_profile_name
@@ -63,3 +65,6 @@ module "compute" {
   moodle_admin_password         = var.moodle_admin_password
   moodle_admin_password_version = var.moodle_admin_password_version
 }
+
+# TODO: (melhoria futura) migrar o estado para backend remoto S3 com bloqueio
+#       no DynamoDB (ver Escalabilidade); hoje o backend é local, fora do Git.

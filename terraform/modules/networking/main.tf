@@ -34,6 +34,27 @@ resource "aws_subnet" "public" {
   }
 }
 
+# Subnet pública B, em outra AZ: exigência do enunciado (pelo menos 2 subnets
+# públicas em AZs diferentes). Sem instância hoje; base para um ALB em 2 AZs.
+resource "aws_subnet" "public_b" {
+  vpc_id                  = aws_vpc.this.id
+  cidr_block              = var.public_subnet_b_cidr
+  availability_zone       = var.public_subnet_b_az
+  map_public_ip_on_launch = true
+
+  tags = {
+    Name = "${var.project_name}-public-subnet-b"
+    Tier = "public"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.public_subnet_b_az != var.public_subnet_az
+      error_message = "As subnets públicas precisam estar em AZs distintas."
+    }
+  }
+}
+
 # Subnet privada A: hospeda a instância RDS.
 resource "aws_subnet" "private_a" {
   vpc_id                  = aws_vpc.this.id
@@ -98,6 +119,11 @@ resource "aws_route_table" "public" {
 
 resource "aws_route_table_association" "public" {
   subnet_id      = aws_subnet.public.id
+  route_table_id = aws_route_table.public.id
+}
+
+resource "aws_route_table_association" "public_b" {
+  subnet_id      = aws_subnet.public_b.id
   route_table_id = aws_route_table.public.id
 }
 

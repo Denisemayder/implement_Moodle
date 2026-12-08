@@ -12,6 +12,11 @@ output "public_subnet_id" {
   value       = aws_subnet.public.id
 }
 
+output "public_subnet_ids" {
+  description = "IDs das subnets públicas A e B."
+  value       = [aws_subnet.public.id, aws_subnet.public_b.id]
+}
+
 output "private_subnet_ids" {
   description = "IDs das subnets privadas A e B (usadas pelo DB Subnet Group)."
   value       = [aws_subnet.private_a.id, aws_subnet.private_b.id]
@@ -31,3 +36,6 @@ output "internet_gateway_id" {
   description = "ID do Internet Gateway."
   value       = aws_internet_gateway.this.id
 }
+
+# TODO: (melhoria futura, produção) expor os IDs dos NAT Gateways por AZ e do
+#       Application Load Balancer quando forem adotados (ver Escalabilidade).

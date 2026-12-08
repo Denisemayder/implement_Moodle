@@ -17,6 +17,15 @@ output "rds_port" {
   value       = aws_db_instance.this.port
 }
 
+# Usuário master: exposto como output sensível (consumido pelo módulo compute).
+# A senha NÃO é output: é efêmera e write-only (fora do state); a EC2 a lê no
+# SSM Parameter Store pelo nome publicado em db_password_ssm_parameter_name.
+output "db_username" {
+  description = "Usuário master do RDS (sensível)."
+  value       = aws_db_instance.this.username
+  sensitive   = true
+}
+
 output "db_name" {
   description = "Nome do banco de dados inicial."
   value       = aws_db_instance.this.db_name
@@ -31,3 +40,6 @@ output "db_password_ssm_parameter_arn" {
   description = "ARN do parâmetro SSM com a senha do banco."
   value       = aws_ssm_parameter.db_password.arn
 }
+
+# TODO: (melhoria futura, produção) expor o endpoint da réplica de leitura quando
+#       ela for criada (ver Escalabilidade).

@@ -27,6 +27,16 @@ variable "public_subnet_az" {
   type        = string
 }
 
+variable "public_subnet_b_cidr" {
+  description = "CIDR da subnet pública B."
+  type        = string
+}
+
+variable "public_subnet_b_az" {
+  description = "Zona de disponibilidade da subnet pública B (deve ser diferente da subnet pública A)."
+  type        = string
+}
+
 variable "private_subnet_a_cidr" {
   description = "CIDR da subnet privada A."
   type        = string

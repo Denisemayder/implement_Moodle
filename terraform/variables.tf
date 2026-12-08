@@ -31,6 +31,18 @@ variable "public_subnet_az" {
   default     = "us-east-1a"
 }
 
+variable "public_subnet_b_cidr" {
+  description = "CIDR da subnet pública B (segunda AZ, exigida pelo enunciado da prova)."
+  type        = string
+  default     = "10.0.4.0/24"
+}
+
+variable "public_subnet_b_az" {
+  description = "Zona de disponibilidade da subnet pública B (diferente da pública A)."
+  type        = string
+  default     = "us-east-1b"
+}
+
 variable "private_subnet_a_cidr" {
   description = "CIDR da subnet privada A (hospeda o RDS)."
   type        = string
@@ -186,3 +198,7 @@ variable "moodle_admin_password_version" {
   type        = number
   default     = 1
 }
+
+# TODO: (melhoria futura, produção) migrar as credenciais para o AWS Secrets
+#       Manager com rotação automática (ver Escalabilidade), em conta sem as
+#       restrições do Learner Lab.

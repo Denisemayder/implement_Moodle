@@ -243,3 +243,43 @@ Os testes cobrem, entre outros: extensões PHP obrigatórias no Dockerfile, aus�
 A avaliação do desafio segue a rubrica detalhada em [`docs/evaluation-rubric.md`](docs/evaluation-rubric.md), que pontua infraestrutura provisionada, Moodle acessível, segurança, documentação e o desenho técnico de arquitetura.
 
 > **Critério eliminatório:** a ausência do arquivo `docs/architecture-design.md` (gerado por você a partir de [`docs/architecture-design-template.md`](docs/architecture-design-template.md)) resulta em desclassificação automática, independentemente da pontuação nas demais categorias.
+
+## Evidências da prova prática — RA 6325028
+
+| Evidência | Arquivo |
+|---|---|
+| Moodle local | [Visualizar](screenshots/moodle-local.png) |
+| Docker Containers | [Visualizar](screenshots/docker-containers.png) |
+| Moodle na porta 8081 | [Visualizar](screenshots/moodle-porta-8081.png) |
+| Terraform Plan | [Visualizar](screenshots/terraform-plan.png) |
+| Terraform Apply | [Visualizar](screenshots/terraform-apply.png) |
+| EC2 e outputs | [Visualizar](screenshots/aws-ec2-outputs.png) |
+| Cloud-init | [Visualizar](screenshots/aws-cloud-init.png) |
+| Moodle na AWS | [Visualizar](screenshots/moodle-aws.png) |
+| GitHub Actions | [Visualizar](screenshots/github-actions-success.png) |
+| Kiro Spec | [Visualizar](screenshots/kiro-spec-compute.png) |
+
+### Resultados finais
+
+- Terraform Apply: 23 recursos criados.
+- Moodle acessível pelo DNS público da EC2.
+- RDS PostgreSQL privado e disponível.
+- Terraform Destroy: 23 recursos removidos.
+- GitHub Actions: três workflows aprovados.
+- Terraform Plan automatizado com comentário no Pull Request.
+
+### Documentação complementar
+
+- [Resultado do Terraform Plan no CI/CD](docs/terraform-plan-ci.md)
+- [Investigação de workflows com Kiro](docs/kiro-workflow-investigate.md)
+- [Kiro Spec — Requirements](.kiro/specs/compute/requirements.md)
+- [Kiro Spec — Design](.kiro/specs/compute/design.md)
+- [Kiro Spec — Tasks](.kiro/specs/compute/tasks.md)
+
+### Observação sobre o diagrama
+
+A infraestrutura implementada possui duas subnets públicas
+e duas privadas, distribuídas entre duas zonas de disponibilidade.
+O diagrama original não representa a segunda subnet pública
+(10.0.4.0/24, us-east-1b), que foi adicionada posteriormente
+ao módulo Networking e associada à tabela de rotas pública.

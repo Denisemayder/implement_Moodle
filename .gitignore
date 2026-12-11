@@ -46,7 +46,10 @@ web_modules/
 
 # TypeScript cache
 *.tsbuildinfo
-.kiro/
+# Kiro: ignora as configurações locais, mas versiona as Specs exigidas pela
+# prova (.kiro/specs/<módulo>/requirements.md, design.md e tasks.md).
+.kiro/*
+!.kiro/specs/
 
 # Optional npm cache directory
 .npm
@@ -73,8 +76,23 @@ web_modules/
 
 # Terraform — arquivos sensíveis e de estado
 *.tfvars
+# Variáveis em formato JSON (terraform.tfvars.json e *.auto.tfvars.json)
+*.tfvars.json
 terraform.tfstate
 terraform.tfstate.backup
+# Diretório local gerado pelo `terraform init` (binários de providers/módulos).
+# O arquivo .terraform.lock.hcl NÃO é ignorado: deve ser versionado.
+.terraform/
+# Qualquer state e seus backups (podem conter segredos em texto puro)
+*.tfstate
+*.tfstate.*
+# Planos salvos com `terraform plan -out=...` (contêm valores sensíveis)
+tfplan
+*.tfplan
+*.plan
+# Logs de falha do Terraform
+crash.log
+crash.*.log
 
 # Credenciais e chaves privadas
 *.pem
